@@ -79,6 +79,15 @@
                                         >
                                             <i class="bi bi-eye"></i>
                                         </a>
+                                        <?php if (auth()->user()->can('servis.manage')): ?>
+                                            <a
+                                                href="<?= site_url('perangkat/edit/' . $item['id']) ?>"
+                                                class="btn btn-sm btn-warning"
+                                                title="Edit perangkat"
+                                            >
+                                                <i class="bi bi-pencil-square"></i>
+                                            </a>
+                                        <?php endif; ?>
                                         <?php if (auth()->user()->can('users.manage')): ?>
                                             <form action="<?= site_url('perangkat/hapus/' . $item['id']) ?>"
                                                 method="post" class="d-inline"

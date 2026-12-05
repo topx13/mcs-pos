@@ -200,3 +200,10 @@ $routes->group('perangkat', ['filter' => ['permission:servis.view', 'activeuser'
 $routes->post('perangkat/cetak-qr-unit/generate', 'Perangkat::generateQrUnit', [
     'filter' => ['permission:servis.manage', 'activeuser'],
 ]);
+
+// Manajemen Perangkat - Hak Akses Mengelola
+$routes->group('perangkat', ['filter' => ['permission:servis.manage', 'activeuser']], static function ($routes) {
+    $routes->get('edit/(:num)', 'Perangkat::edit/$1');
+    $routes->post('update/(:num)', 'Perangkat::update/$1');
+});
+

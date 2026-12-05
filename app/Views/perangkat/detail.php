@@ -13,6 +13,11 @@
         </div>
 
         <div class="d-flex gap-2">
+            <?php if (auth()->user()->can('servis.manage')): ?>
+                <a href="<?= site_url('perangkat/edit/' . $perangkat['id']) ?>" class="btn btn-warning">
+                    <i class="bi bi-pencil-square me-1"></i> Edit Perangkat
+                </a>
+            <?php endif; ?>
             <?php if (auth()->user()->can('users.manage')): ?>
                 <form action="<?= site_url('perangkat/hapus/' . $perangkat['id']) ?>"
                     method="post"
@@ -28,6 +33,20 @@
             </a>
         </div>
     </div>
+
+    <?php if (session()->getFlashdata('success')): ?>
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <?= esc(session()->getFlashdata('success')) ?>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+        </div>
+    <?php endif; ?>
+
+    <?php if (session()->getFlashdata('error')): ?>
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <?= esc(session()->getFlashdata('error')) ?>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+        </div>
+    <?php endif; ?>
 
     <div class="row">
 

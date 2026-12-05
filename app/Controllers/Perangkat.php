@@ -196,6 +196,120 @@ class Perangkat extends BaseController
         ]);
     }
 
+
+    /**
+     * Menampilkan form edit identitas perangkat.
+     * Kode perangkat sengaja tidak dapat diubah agar QR tetap valid.
+     */
+    public function edit($id)
+    {
+        $model = new PerangkatModel();
+        $perangkat = $model->find($id);
+
+        if (!$perangkat || ($perangkat['jenis_perangkat'] ?? null) === PerangkatModel::QR_PENDING_TYPE) {
+            return redirect()->to(site_url('perangkat'))
+                ->with('error', 'Data perangkat tidak ditemukan atau belum didaftarkan.');
+        }
+
+        return view('perangkat/edit', [
+            'title'     => 'Edit Perangkat',
+            'perangkat' => $perangkat,
+        ]);
+    }
+
+    /**
+     * Memproses perubahan identitas perangkat.
+     */
+    public function update($id)
+    {
+        $model = new PerangkatModel();
+        $perangkat = $model->find($id);
+
+        if (!$perangkat || ($perangkat['jenis_perangkat'] ?? null) === PerangkatModel::QR_PENDING_TYPE) {
+            return redirect()->to(site_url('perangkat'))
+                ->with('error', 'Data perangkat tidak ditemukan atau belum didaftarkan.');
+        }
+
+        $rules = [
+            'jenis_perangkat' => 'required|max_length[100]',
+            'merek'           => 'permit_empty|max_length[100]',
+            'tipe'            => 'permit_empty|max_length[100]',
+            'serial_number'   => 'permit_empty|max_length[150]',
+            'keterangan'      => 'permit_empty|max_length[1000]',
+        ];
+
+        $messages = [
+            'jenis_perangkat' => [
+                'required'   => 'Jenis perangkat wajib diisi.',
+                'max_length' => 'Jenis perangkat maksimal 100 karakter.',
+            ],
+            'merek' => [
+                'max_length' => 'Merek maksimal 100 karakter.',
+            ],
+            'tipe' => [
+                'max_length' => 'Tipe/model maksimal 100 karakter.',
+            ],
+            'serial_number' => [
+                'max_length' => 'Serial number maksimal 150 karakter.',
+            ],
+            'keterangan' => [
+                'max_length' => 'Keterangan maksimal 1000 karakter.',
+            ],
+        ];
+
+        if (!$this->validate($rules, $messages)) {
+            return redirect()->to(site_url('perangkat/edit/' . $id))
+                ->withInput()
+                ->with('errors', $this->validator->getErrors());
+        }
+
+        // Whitelist field: kode_perangkat dan kolom lain tidak dapat diubah dari request.
+        $data = [
+            'jenis_perangkat' => trim((string) $this->request->getPost('jenis_perangkat')),
+            'merek'           => trim((string) ($this->request->getPost('merek') ?? '')),
+            'tipe'            => trim((string) ($this->request->getPost('tipe') ?? '')),
+            'serial_number'   => trim((string) ($this->request->getPost('serial_number') ?? '')),
+            'keterangan'      => trim((string) ($this->request->getPost('keterangan') ?? '')),
+        ];
+
+        // Simpan nilai kosong sebagai NULL agar konsisten untuk field opsional.
+        foreach (['merek', 'tipe', 'serial_number', 'keterangan'] as $field) {
+            if ($data[$field] === '') {
+                $data[$field] = null;
+            }
+        }
+
+        try {
+            if (!$model->update($id, $data)) {
+                log_message('error', 'Update perangkat {id} gagal: {errors}', [
+                    'id'     => $id,
+                    'errors' => json_encode($model->errors()),
+                ]);
+
+                return redirect()->to(site_url('perangkat/edit/' . $id))
+                    ->withInput()
+                    ->with('error', 'Data perangkat gagal diperbarui. Periksa kembali data yang dimasukkan.');
+            }
+
+            (new \App\Libraries\ActivityLogger())->log(
+                'perangkat.diperbarui',
+                'Identitas perangkat ' . $perangkat['kode_perangkat'] . ' diperbarui.'
+            );
+
+            return redirect()->to(site_url('perangkat/detail/' . $id))
+                ->with('success', 'Data perangkat berhasil diperbarui.');
+        } catch (\Throwable $e) {
+            log_message('error', 'Exception update perangkat {id}: {message}', [
+                'id'      => $id,
+                'message' => $e->getMessage(),
+            ]);
+
+            return redirect()->to(site_url('perangkat/edit/' . $id))
+                ->withInput()
+                ->with('error', 'Terjadi kesalahan saat memperbarui perangkat. Silakan coba kembali.');
+        }
+    }
+
     public function detail($id)
     {
         $perangkatModel = new PerangkatModel();
