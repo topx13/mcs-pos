@@ -8,6 +8,12 @@
    <li class="nav-item"><a class="nav-link" href="<?= site_url('/#produk') ?>">Produk</a></li>
    <li class="nav-item"><a class="nav-link" href="<?= site_url('/#cek-servis') ?>">Cek Servis</a></li>
    <li class="nav-item ms-lg-2"><a class="btn btn-mcs-nav" href="<?= site_url('/#layanan') ?>">Kenali Layanan <i class="bi bi-arrow-up-right ms-1"></i></a></li>
+    <li class="nav-item ms-lg-2">
+        <a class="btn btn-mcs-login" href="<?= site_url('servis') ?>">
+            <i class="bi bi-box-arrow-in-right me-1"></i>
+            Login
+        </a>
+    </li>
   </ul></div>
  </div>
 </nav>
