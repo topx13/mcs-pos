@@ -7,6 +7,8 @@
           content="width=device-width, initial-scale=1">
 
     <title><?= esc($title ?? 'MCS POS') ?></title>
+    <link rel="icon" type="image/png" href="<?= base_url('assets/images/favicon-mcs.png') ?>">
+    <link rel="shortcut icon" type="image/x-icon" href="<?= base_url('favicon.ico') ?>">
 
     <!-- AdminLTE 4 -->
     <link rel="stylesheet"

@@ -1,6 +1,8 @@
 <nav class="navbar navbar-expand-lg navbar-light bg-white fixed-top mcs-navbar">
  <div class="container">
-  <a class="navbar-brand mcs-brand" href="<?= site_url('/') ?>"><span class="brand-mark"><i class="bi bi-cpu"></i></span><span><strong>MCS</strong><small>COMPUTER &amp; SECURITY</small></span></a>
+  <a class="navbar-brand mcs-brand" href="<?= site_url('/') ?>" aria-label="MCS Computer & Security">
+   <img src="<?= base_url('assets/images/logo-mcs-header.png') ?>" alt="MCS Computer & Security">
+  </a>
   <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#mcsNav" aria-controls="mcsNav" aria-expanded="false" aria-label="Buka navigasi"><span class="navbar-toggler-icon"></span></button>
   <div class="collapse navbar-collapse" id="mcsNav"><ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
    <li class="nav-item"><a class="nav-link" href="<?= site_url('/') ?>">Beranda</a></li>

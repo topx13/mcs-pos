@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#123b8b">
     <title>Masuk | MCS POS</title>
+    <link rel="icon" type="image/png" href="<?= base_url('assets/images/favicon-mcs.png') ?>">
+    <link rel="shortcut icon" type="image/x-icon" href="<?= base_url('favicon.ico') ?>">
     <style>
         :root {
             --mcs-blue: #1557c0;

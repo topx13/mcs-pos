@@ -6,9 +6,9 @@
         <a href="<?= site_url('admin') ?>"
            class="brand-link">
 
-            <span class="brand-text fw-bold">
-                MCS COMPUTER
-            </span>
+            <img src="<?= base_url('assets/images/logo-mcs.webp') ?>"
+                 alt="MCS Computer & Security"
+                 style="height: 38px; width: auto; max-width: 210px; object-fit: contain;">
 
         </a>
     </div>
