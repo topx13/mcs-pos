@@ -225,14 +225,13 @@
                     <table class="table table-bordered table-hover align-middle">
                         <thead class="table-light">
                             <tr>
-                                <th width="45">No</th>
                                 <th>No. Servis</th>
                                 <th>Kode Perangkat</th>
                                 <th>Pelanggan</th>
                                 <th>Perangkat</th>
                                 <th>Keluhan</th>
-                                <th>Tanggal Masuk</th>
                                 <th>Status</th>
+                                <th>Status Pembayaran</th>
                                 <th width="100">Aksi</th>
                             </tr>
                         </thead>
@@ -240,11 +239,6 @@
                         <tbody>
 
                             <?php if (!empty($servis)): ?>
-
-                                <?php
-                                $no = 1 + (10 * ((int) ($pager->getCurrentPage('default') ?? 1) - 1));
-                                ?>
-
                                 <?php foreach ($servis as $row): ?>
 
                                     <?php
@@ -259,15 +253,27 @@
                                     ];
 
                                     $badge = $statusClass[$row['status']] ?? 'secondary';
+                                    $paymentStatusClass = [
+                                        'Belum Bayar'     => 'secondary',
+                                        'Belum Lunas'     => 'warning',
+                                        'Lunas'           => 'success',
+                                        'Hutang'          => 'danger',
+                                        'Kelebihan Bayar' => 'info',
+                                    ];
+                                    $paymentBadge = $paymentStatusClass[$row['status_pembayaran']] ?? 'secondary';
                                     ?>
 
                                     <tr>
-                                        <td><?= $no++ ?></td>
-
                                         <td>
                                             <strong>
                                                 <?= esc($row['no_servis']) ?>
                                             </strong>
+                                            <br>
+                                            <small class="text-muted">
+                                                <?= !empty($row['tanggal_masuk'])
+                                                    ? date('d/m/Y H:i', strtotime($row['tanggal_masuk']))
+                                                    : '-' ?>
+                                            </small>
                                         </td>
                                         <td><strong><?= esc($row['kode_perangkat'] ?? '-') ?></strong></td>
 
@@ -291,14 +297,19 @@
                                         </td>
 
                                         <td>
-                                            <?= !empty($row['tanggal_masuk'])
-                                                ? date('d/m/Y H:i', strtotime($row['tanggal_masuk']))
-                                                : '-' ?>
-                                        </td>
-
-                                        <td>
                                             <span class="badge text-bg-<?= $badge ?>">
                                                 <?= esc($row['status']) ?>
+                                            </span>
+                                            <br>
+                                            <small class="text-muted">
+                                                <?= !empty($row['tanggal_status'])
+                                                    ? date('d/m/Y H:i', strtotime($row['tanggal_status']))
+                                                    : '-' ?>
+                                            </small>
+                                        </td>
+                                        <td>
+                                            <span class="badge text-bg-<?= $paymentBadge ?>">
+                                                <?= esc($row['status_pembayaran']) ?>
                                             </span>
                                         </td>
                                         <td>
@@ -327,7 +338,7 @@
                             <?php else: ?>
 
                                 <tr>
-                                    <td colspan="9" class="text-center py-4">
+                                    <td colspan="8" class="text-center py-4">
                                         <i class="bi bi-inbox fs-2 text-muted"></i>
                                         <p class="mb-0 mt-2">
                                             <?= ($keyword !== '' || !empty($statusFilter))

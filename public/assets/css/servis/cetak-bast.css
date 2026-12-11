@@ -1,0 +1,163 @@
+@page {
+            size: A4 portrait;
+            margin: 15mm;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 11px;
+            color: #222;
+            margin: 0;
+        }
+
+        .header {
+            text-align: center;
+            border-bottom: 3px solid #222;
+            padding-bottom: 12px;
+            margin-bottom: 18px;
+        }
+
+        .header h1 {
+            font-size: 22px;
+            margin: 0 0 5px;
+            letter-spacing: 1px;
+        }
+
+        .header p {
+            margin: 3px 0;
+            font-size: 10px;
+        }
+
+        .judul {
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .judul h2 {
+            font-size: 17px;
+            margin: 0 0 5px;
+            text-decoration: underline;
+        }
+
+        .judul p {
+            margin: 0;
+        }
+
+        .section-title {
+            font-weight: bold;
+            background: #eee;
+            padding: 7px;
+            margin-top: 15px;
+            border: 1px solid #bbb;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .identitas td {
+            padding: 5px 6px;
+            vertical-align: top;
+        }
+
+        .identitas td:first-child {
+            width: 145px;
+        }
+
+        .identitas td:nth-child(2) {
+            width: 10px;
+        }
+
+        .data-table {
+            margin-top: 5px;
+        }
+
+        .data-table th,
+        .data-table td {
+            border: 1px solid #aaa;
+            padding: 6px;
+            vertical-align: top;
+        }
+
+        .data-table th {
+            background: #eee;
+            text-align: center;
+        }
+
+        .text-right {
+            text-align: right;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        .total-table {
+            width: 55%;
+            margin: 10px 0 0 auto;
+        }
+
+        .total-table td {
+            padding: 5px;
+        }
+
+        .pernyataan {
+            margin-top: 20px;
+            line-height: 1.6;
+            text-align: justify;
+        }
+
+        .ttd {
+            width: 100%;
+            margin-top: 35px;
+            page-break-inside: avoid;
+        }
+
+        .ttd td {
+            width: 50%;
+            text-align: center;
+            vertical-align: top;
+            padding: 5px 15px;
+        }
+
+        .ttd .ruang {
+            height: 75px;
+        }
+
+        .nama-ttd {
+            font-weight: bold;
+            text-decoration: underline;
+        }
+
+        .footer {
+            margin-top: 20px;
+            padding-top: 7px;
+            border-top: 1px solid #aaa;
+            text-align: center;
+            font-size: 9px;
+        }
+
+        .no-print {
+            margin: 15px auto;
+            text-align: center;
+        }
+
+        .btn-print {
+            padding: 9px 20px;
+            background: #198754;
+            color: white;
+            border: 0;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        @media print {
+            .no-print {
+                display: none;
+            }
+        }

@@ -150,6 +150,10 @@ class Servis extends BaseController
         $model = new ServisModel();
 
         $model->select('servis.*, pelanggan.nama AS nama_pelanggan, pelanggan.no_hp, perangkat.kode_perangkat')
+            ->select('(SELECT MAX(sr.created_at) FROM servis_riwayat sr WHERE sr.servis_id = servis.id AND sr.status_baru = servis.status AND (sr.status_sebelumnya IS NULL OR sr.status_sebelumnya <> sr.status_baru)) AS tanggal_status', false)
+            ->select('(SELECT COALESCE(SUM(sp.nominal), 0) FROM servis_pembayaran sp WHERE sp.servis_id = servis.id) AS total_pembayaran', false)
+            ->select('(SELECT COALESCE(SUM(spe.biaya_jasa), 0) FROM servis_pengerjaan spe WHERE spe.servis_id = servis.id) AS total_biaya_jasa', false)
+            ->select('(SELECT COALESCE(SUM(sd.subtotal), 0) FROM servis_detail sd WHERE sd.servis_id = servis.id AND sd.produk_id IS NOT NULL) AS total_sparepart', false)
             ->join('pelanggan', 'pelanggan.id = servis.pelanggan_id', 'left')
             ->join('perangkat', 'perangkat.id = servis.perangkat_id', 'left');
 
@@ -201,6 +205,27 @@ class Servis extends BaseController
             'statusFilter' => $statusFilter,
             'statistik' => $statistik,
         ];
+
+        foreach ($data['servis'] as &$row) {
+            $totalPembayaran = (float) $row['total_pembayaran'];
+            $totalTagihan = (float) $row['total_biaya_jasa'] + (float) $row['total_sparepart'];
+            $sisaTagihan = max(0, $totalTagihan - $totalPembayaran);
+
+            if ($row['status'] === 'Diambil' && $sisaTagihan > 0) {
+                $row['status_pembayaran'] = 'Hutang';
+            } elseif ($totalPembayaran <= 0) {
+                $row['status_pembayaran'] = 'Belum Bayar';
+            } elseif ($row['status'] === 'Dalam Pengerjaan') {
+                $row['status_pembayaran'] = 'Belum Lunas';
+            } elseif ($totalPembayaran > $totalTagihan) {
+                $row['status_pembayaran'] = 'Kelebihan Bayar';
+            } elseif ($sisaTagihan > 0) {
+                $row['status_pembayaran'] = 'Belum Lunas';
+            } else {
+                $row['status_pembayaran'] = 'Lunas';
+            }
+        }
+        unset($row);
 
         return view('servis/index', $data);
     }
