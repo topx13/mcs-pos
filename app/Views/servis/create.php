@@ -134,9 +134,14 @@
 
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Serial Number</label>
-                            <input type="text" name="serial_number"
-                                class="form-control"
-                                placeholder="Nomor seri perangkat">
+                            <div class="input-group">
+                                <input type="text" name="serial_number" id="serial_number_servis"
+                                    class="form-control"
+                                    placeholder="Nomor seri perangkat">
+                                <button type="button" class="btn btn-outline-success" id="btnScanBarcode">
+                                    <i class="bi bi-upc-scan me-1"></i>Scan Barcode
+                                </button>
+                            </div>
                         </div>
 
                         <div class="col-md-6 mb-3">
@@ -420,14 +425,14 @@
                 <div class="modal-content">
                     <div class="modal-header">
                         <h5 class="modal-title fw-bold" id="modalScanQRLabel">
-                            <i class="bi bi-qr-code-scan me-2"></i>Scan QR Perangkat
+                            <i class="bi bi-qr-code-scan me-2"></i><span id="judulScanQR">Scan QR Perangkat</span>
                         </h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal"
                             aria-label="Tutup"></button>
                     </div>
 
                     <div class="modal-body">
-                        <div class="alert alert-info py-2">
+                        <div class="alert alert-info py-2" id="instruksiScanQR">
                             Arahkan kamera ke QR Code perangkat. Scanner mendukung webcam desktop
                             dan kamera belakang smartphone.
                         </div>
@@ -1075,11 +1080,16 @@ document.addEventListener('DOMContentLoaded', function () {
     const pilihKameraQR = document.getElementById('pilihKameraQR');
     const statusScanQR = document.getElementById('statusScanQR');
     const btnUlangiScanQR = document.getElementById('btnUlangiScanQR');
+    const btnScanBarcode = document.getElementById('btnScanBarcode');
+    const judulScanQR = document.getElementById('judulScanQR');
+    const instruksiScanQR = document.getElementById('instruksiScanQR');
 
     const modalScanQR = bootstrap.Modal.getOrCreateInstance(modalScanQRElement);
     let scannerQR = null;
     let scannerQRBerjalan = false;
     let prosesHasilScan = false;
+    let modeScan = 'qr';
+    let inputTujuanScan = inputKodeQR;
     let kameraQR = [];
 
     function aturStatusScanQR(pesan, tipe = 'muted') {
@@ -1152,7 +1162,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
         scannerQR = new Html5Qrcode('qrReader', {
             verbose: false,
-            formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE]
+            formatsToSupport: modeScan === 'barcode'
+                ? [
+                    Html5QrcodeSupportedFormats.CODE_128,
+                    Html5QrcodeSupportedFormats.CODE_39,
+                    Html5QrcodeSupportedFormats.CODE_93,
+                    Html5QrcodeSupportedFormats.CODABAR,
+                    Html5QrcodeSupportedFormats.EAN_13,
+                    Html5QrcodeSupportedFormats.EAN_8,
+                    Html5QrcodeSupportedFormats.ITF,
+                    Html5QrcodeSupportedFormats.UPC_A,
+                    Html5QrcodeSupportedFormats.UPC_E
+                ]
+                : [Html5QrcodeSupportedFormats.QR_CODE]
         });
 
         aturStatusScanQR('Meminta izin kamera. Silakan izinkan akses kamera pada browser...', 'muted');
@@ -1186,20 +1208,27 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
 
                     // Hentikan kamera sebelum menjalankan pencarian perangkat.
-                    aturStatusScanQR('QR terbaca: ' + kodeTerbaca + '. Mencari perangkat...', 'success');
+                    aturStatusScanQR(
+                        modeScan === 'barcode'
+                            ? 'Barcode terbaca: ' + kodeTerbaca
+                            : 'QR terbaca: ' + kodeTerbaca + '. Mencari perangkat...',
+                        'success'
+                    );
                     await hentikanScannerQR();
 
-                    inputKodeQR.value = kodeTerbaca;
-                    inputKodeQR.dispatchEvent(new Event('input', { bubbles: true }));
+                    inputTujuanScan.value = kodeTerbaca;
+                    inputTujuanScan.dispatchEvent(new Event('input', { bubbles: true }));
 
-                    modalScanQRElement.addEventListener('hidden.bs.modal', function setelahModalScanTertutup() {
-                        modalScanQRElement.removeEventListener(
-                            'hidden.bs.modal',
-                            setelahModalScanTertutup
-                        );
-                        btnCariPerangkat.click();
-                        prosesHasilScan = false;
-                    });
+                    if (modeScan === 'qr') {
+                        modalScanQRElement.addEventListener('hidden.bs.modal', function setelahModalScanTertutup() {
+                            modalScanQRElement.removeEventListener(
+                                'hidden.bs.modal',
+                                setelahModalScanTertutup
+                            );
+                            btnCariPerangkat.click();
+                            prosesHasilScan = false;
+                        });
+                    }
 
                     modalScanQR.hide();
                 },
@@ -1210,7 +1239,12 @@ document.addEventListener('DOMContentLoaded', function () {
             );
 
             scannerQRBerjalan = true;
-            aturStatusScanQR('Kamera aktif. Arahkan QR Code ke dalam kotak pemindaian.', 'success');
+            aturStatusScanQR(
+                modeScan === 'barcode'
+                    ? 'Kamera aktif. Arahkan barcode ke dalam kotak pemindaian.'
+                    : 'Kamera aktif. Arahkan QR Code ke dalam kotak pemindaian.',
+                'success'
+            );
 
             // Setelah izin kamera diberikan, browser biasanya menampilkan label kamera.
             try {
@@ -1245,11 +1279,25 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    btnScanQR.addEventListener('click', function () {
+    function bukaPemindai(mode, inputTujuan) {
+        modeScan = mode;
+        inputTujuanScan = inputTujuan;
         prosesHasilScan = false;
         pilihKameraQR.disabled = true;
         pilihKameraQR.innerHTML = '<option value="">Mendeteksi kamera...</option>';
+        judulScanQR.textContent = modeScan === 'barcode' ? 'Scan Barcode Serial Number' : 'Scan QR Perangkat';
+        instruksiScanQR.textContent = modeScan === 'barcode'
+            ? 'Arahkan kamera ke barcode serial number perangkat.'
+            : 'Arahkan kamera ke QR Code perangkat. Scanner mendukung webcam desktop dan kamera belakang smartphone.';
         modalScanQR.show();
+    }
+
+    btnScanQR.addEventListener('click', function () {
+        bukaPemindai('qr', inputKodeQR);
+    });
+
+    btnScanBarcode.addEventListener('click', function () {
+        bukaPemindai('barcode', document.getElementById('serial_number_servis'));
     });
 
     modalScanQRElement.addEventListener('shown.bs.modal', async function () {
