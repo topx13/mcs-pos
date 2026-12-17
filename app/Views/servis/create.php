@@ -1111,18 +1111,32 @@ document.addEventListener('DOMContentLoaded', function () {
     function pilihKameraUtama(daftarKamera) {
         if (!daftarKamera.length) return '';
 
-        // Sebelum izin kamera diberikan, label bisa kosong.
-        // Dalam kondisi tersebut gunakan facingMode environment agar browser
-        // memilih kamera belakang pada smartphone.
-        const memilikiLabel = daftarKamera.some(kamera => (kamera.label || '').trim());
-        if (!memilikiLabel) return '';
-
-        // Utamakan kamera belakang jika label kamera mengidentifikasinya.
         const kameraBelakang = daftarKamera.find(kamera =>
             /back|rear|environment|belakang/i.test(kamera.label || '')
         );
 
-        return (kameraBelakang || daftarKamera[0]).id;
+        // Jangan menebak kamera pertama: di iPhone kamera itu bisa kamera depan.
+        return kameraBelakang ? kameraBelakang.id : '';
+    }
+
+    function tampilkanPilihanKameraQR(daftarKamera, kameraTerpilih = '') {
+        pilihKameraQR.innerHTML = '';
+
+        const otomatis = document.createElement('option');
+        otomatis.value = '';
+        otomatis.textContent = 'Otomatis (utamakan kamera belakang)';
+        otomatis.selected = !kameraTerpilih;
+        pilihKameraQR.appendChild(otomatis);
+
+        daftarKamera.forEach(function (kamera, index) {
+            const option = document.createElement('option');
+            option.value = kamera.id;
+            option.textContent = kamera.label || ('Kamera ' + (index + 1));
+            option.selected = kamera.id === kameraTerpilih;
+            pilihKameraQR.appendChild(option);
+        });
+
+        pilihKameraQR.disabled = daftarKamera.length <= 1;
     }
 
     async function mulaiScannerQR(cameraId = '') {
@@ -1202,18 +1216,7 @@ document.addEventListener('DOMContentLoaded', function () {
             try {
                 kameraQR = await Html5Qrcode.getCameras();
                 const kameraAktifId = cameraId || pilihKameraUtama(kameraQR);
-
-                pilihKameraQR.innerHTML = '';
-
-                kameraQR.forEach(function (kamera) {
-                    const option = document.createElement('option');
-                    option.value = kamera.id;
-                    option.textContent = kamera.label || ('Kamera ' + (pilihKameraQR.length + 1));
-                    option.selected = kamera.id === kameraAktifId;
-                    pilihKameraQR.appendChild(option);
-                });
-
-                pilihKameraQR.disabled = kameraQR.length <= 1;
+                tampilkanPilihanKameraQR(kameraQR, kameraAktifId);
             } catch (error) {
                 console.warn('Daftar kamera tidak dapat dibaca:', error);
                 pilihKameraQR.disabled = true;
@@ -1250,38 +1253,13 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     modalScanQRElement.addEventListener('shown.bs.modal', async function () {
-        // Deteksi kamera terlebih dahulu; bila belum dapat dibaca, gunakan kamera default.
-        try {
-            kameraQR = await Html5Qrcode.getCameras();
-
-            if (!kameraQR.length) {
-                await mulaiScannerQR();
-                return;
-            }
-
-            const kameraPilihan = pilihKameraUtama(kameraQR);
-            pilihKameraQR.innerHTML = '';
-
-            kameraQR.forEach(function (kamera) {
-                const option = document.createElement('option');
-                option.value = kamera.id;
-                option.textContent = kamera.label || ('Kamera ' + (pilihKameraQR.length + 1));
-                option.selected = kamera.id === kameraPilihan;
-                pilihKameraQR.appendChild(option);
-            });
-
-            pilihKameraQR.disabled = kameraQR.length <= 1;
-            await mulaiScannerQR(kameraPilihan);
-        } catch (error) {
-            // Pada browser tertentu daftar kamera baru tersedia setelah izin diberikan.
-            pilihKameraQR.innerHTML = '<option value="">Kamera default</option>';
-            pilihKameraQR.disabled = true;
-            await mulaiScannerQR();
-        }
+        // Minta akses dengan facingMode environment sebelum mencari ID kamera.
+        // Safari baru menampilkan label kamera setelah izin diberikan.
+        await mulaiScannerQR();
     });
 
     pilihKameraQR.addEventListener('change', async function () {
-        if (!this.value || prosesHasilScan) return;
+        if (prosesHasilScan) return;
         await mulaiScannerQR(this.value);
     });
 
