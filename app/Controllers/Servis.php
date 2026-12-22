@@ -993,6 +993,21 @@ class Servis extends BaseController
         // Setelah servis selesai/diambil, pembayaran hanya mengikuti sisa tagihan aktual.
         if ($servis['status'] !== 'Dalam Pengerjaan') {
             $batasPembayaran = $sisaTagihan;
+        }
+
+        // Bedakan pembatalan manual dari status Batal yang sudah dipakai pada penolakan estimasi.
+        $isBatalManual = $servis['status'] === 'Batal'
+            && $db->table('servis_riwayat')
+                ->where('servis_id', $id)
+                ->where('status_baru', 'Batal')
+                ->like('keterangan', 'Servis dibatalkan oleh petugas.', 'after')
+                ->countAllResults() > 0;
+
+        // Pembatalan manual menutup status pembayaran sebagai Lunas tanpa membuat transaksi palsu.
+        if ($isBatalManual) {
+            $statusPembayaran = 'Lunas';
+            $sisaTagihan = 0;
+            $batasPembayaran = 0;
         }            
             
         $data = [
@@ -1484,6 +1499,89 @@ class Servis extends BaseController
 
             return redirect()->to(site_url('servis/detail/' . $id))
                 ->with('error', 'Gagal menyimpan sesi pengerjaan: ' . $e->getMessage());
+        }
+    }
+
+
+    public function batal($id)
+    {
+        $db = \Config\Database::connect();
+        $alasan = trim((string) ($this->request->getPost('alasan') ?? ''));
+
+        if ($alasan === '' || mb_strlen($alasan) > 500) {
+            return redirect()->to(site_url('servis/detail/' . $id))
+                ->with('error', 'Alasan pembatalan wajib diisi dan maksimal 500 karakter.');
+        }
+
+        $statusYangBisaDibatalkan = [
+            'Diterima',
+            'Pemeriksaan',
+            'Menunggu Persetujuan',
+            'Dalam Pengerjaan',
+            'Selesai',
+        ];
+
+        $now = date('Y-m-d H:i:s');
+
+        try {
+            $db->transBegin();
+
+            $servis = $db->query(
+                'SELECT id, no_servis, status
+                 FROM servis
+                 WHERE id = ?
+                 FOR UPDATE',
+                [$id]
+            )->getRowArray();
+
+            if (!$servis) {
+                throw new \RuntimeException('Data servis tidak ditemukan.');
+            }
+
+            if (!in_array($servis['status'], $statusYangBisaDibatalkan, true)) {
+                throw new \RuntimeException(
+                    'Servis hanya dapat dibatalkan setelah diterima dan sebelum barang diambil.'
+                );
+            }
+
+            $db->table('servis')
+                ->where('id', $id)
+                ->update([
+                    'status'     => 'Batal',
+                    'updated_at' => $now,
+                ]);
+
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Gagal memperbarui status servis.');
+            }
+
+            $db->table('servis_riwayat')->insert([
+                'servis_id'         => $id,
+                'user_id'           => auth()->id(),
+                'status_sebelumnya' => $servis['status'],
+                'status_baru'       => 'Batal',
+                'keterangan'        => 'Servis dibatalkan oleh petugas. Alasan: ' . $alasan
+                    . ' Status pembayaran ditutup sebagai Lunas sesuai aturan pembatalan; '
+                    . 'riwayat transaksi pembayaran yang sudah ada tidak diubah.',
+                'created_at'        => $now,
+            ]);
+
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Gagal mencatat riwayat pembatalan servis.');
+            }
+
+            $db->transCommit();
+
+            return redirect()->to(site_url('servis/detail/' . $id))
+                ->with('success', 'Servis berhasil dibatalkan. Status pembayaran ditutup sebagai Lunas.');
+
+        } catch (\Throwable $e) {
+            $db->transRollback();
+
+            log_message('error', 'Pembatalan servis gagal: ' . $e->getMessage());
+
+            return redirect()->to(site_url('servis/detail/' . $id))
+                ->with('error', 'Gagal membatalkan servis: ' . $e->getMessage());
         }
     }
 
@@ -2016,12 +2114,16 @@ class Servis extends BaseController
                 throw new \RuntimeException('Data servis tidak ditemukan.');
             }
 
-            // 2. Pastikan status servis Selesai
-            if ($servis['status'] !== 'Selesai') {
+            // Barang berstatus Selesai maupun Batal tetap dapat diserahkan.
+            // Status Diambil dan status lain tidak boleh diproses ulang.
+            if (!in_array($servis['status'], ['Selesai', 'Batal'], true)) {
                 throw new \RuntimeException(
-                    'Barang hanya dapat diserahkan jika servis sudah selesai.'
+                    'Barang hanya dapat diserahkan jika servis berstatus Selesai atau Batal.'
                 );
             }
+
+            $statusSebelumnya = $servis['status'];
+            $servisDibatalkan = $statusSebelumnya === 'Batal';
 
             // Hitung total tagihan dan pembayaran untuk mencatat sisa hutang.
             $rowSparepart = $db->query(
@@ -2048,7 +2150,11 @@ class Servis extends BaseController
             $totalTagihan = (float) $rowSparepart['total']
                 + (float) $rowBiayaJasa['total'];
             $totalDibayar = (float) $rowPembayaran['total'];
-            $sisaHutang = max(0, $totalTagihan - $totalDibayar);
+            // Pembatalan menutup tagihan secara administratif; jangan mencatatnya
+            // sebagai hutang ketika unit yang batal akhirnya diambil pelanggan.
+            $sisaHutang = $servisDibatalkan
+                ? 0
+                : max(0, $totalTagihan - $totalDibayar);
 
             // Barang boleh diserahkan walaupun pembayaran belum lunas.
             // 8. Ubah status menjadi Diambil
@@ -2070,13 +2176,15 @@ class Servis extends BaseController
             $db->table('servis_riwayat')->insert([
                 'servis_id'         => $id,
                 'user_id'           => auth()->id(),
-                'status_sebelumnya' => 'Selesai',
+                'status_sebelumnya' => $statusSebelumnya,
                 'status_baru'       => 'Diambil',
                 'keterangan'        => 'Perangkat telah diserahkan kepada pelanggan.'
-                    . ($sisaHutang > 0
-                        ? ' Sisa tagihan dicatat sebagai hutang sebesar Rp '
-                            . number_format($sisaHutang, 0, ',', '.') . '.'
-                        : ' Tidak ada sisa hutang.'),
+                    . ($servisDibatalkan
+                        ? ' Unit diambil setelah servis dibatalkan; tagihan ditutup.'
+                        : ($sisaHutang > 0
+                            ? ' Sisa tagihan dicatat sebagai hutang sebesar Rp '
+                                . number_format($sisaHutang, 0, ',', '.') . '.'
+                            : ' Tidak ada sisa hutang.')),
                 'created_at'        => $now,
             ]);
 
@@ -2093,10 +2201,12 @@ class Servis extends BaseController
             return redirect()->to(site_url('servis/detail/' . $id))
                 ->with(
                     'success',
-                    $sisaHutang > 0
-                        ? 'Serah terima berhasil. Sisa hutang pelanggan Rp '
-                            . number_format($sisaHutang, 0, ',', '.') . '.'
-                        : 'Serah terima barang berhasil dicatat. Pembayaran lunas.'
+                    $servisDibatalkan
+                        ? 'Pengambilan unit setelah pembatalan berhasil dicatat.'
+                        : ($sisaHutang > 0
+                            ? 'Serah terima berhasil. Sisa hutang pelanggan Rp '
+                                . number_format($sisaHutang, 0, ',', '.') . '.'
+                            : 'Serah terima barang berhasil dicatat. Pembayaran lunas.')
                 );
 
         } catch (\Throwable $e) {

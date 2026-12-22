@@ -890,6 +890,16 @@ $badgePembayaranClass = $badgePembayaran[$statusPembayaran] ?? 'secondary';
 
                         <?php if (auth()->user()->can('servis.manage')): ?>
 
+                            <?php if (in_array($servis['status'], ['Diterima', 'Pemeriksaan', 'Menunggu Persetujuan', 'Dalam Pengerjaan', 'Selesai'], true)): ?>
+                                <button type="button"
+                                    class="btn btn-outline-danger w-100 mb-3"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#modalBatalServis">
+                                    <i class="bi bi-x-octagon me-2"></i>
+                                    Batal Servis
+                                </button>
+                            <?php endif; ?>
+
                             <?php if (in_array($servis['status'], ['Diterima', 'Pemeriksaan'])): ?>
                                 <button type="button"
                                     class="btn btn-primary w-100 mb-2"
@@ -978,11 +988,16 @@ $badgePembayaranClass = $badgePembayaran[$statusPembayaran] ?? 'secondary';
                                 </div>
 
                             <?php elseif (
-                                $servis['status'] === 'Selesai'
+                                in_array($servis['status'], ['Selesai', 'Batal'], true)
                                 && auth()->user()->can('servis.manage')
                             ): ?>
 
-                                <?php if ($sisaTagihan > 0): ?>
+                                <?php if ($servis['status'] === 'Batal'): ?>
+                                    <div class="alert alert-secondary">
+                                        <i class="bi bi-info-circle me-2"></i>
+                                        Servis telah dibatalkan. Jika unit belum diambil, proses pengambilan tetap dapat dicatat melalui tombol di bawah.
+                                    </div>
+                                <?php elseif ($sisaTagihan > 0): ?>
                                     <div class="alert alert-warning">
                                         <i class="bi bi-exclamation-triangle me-2"></i>
                                         Barang boleh diserahkan. Sisa tagihan akan dicatat sebagai hutang.
@@ -1007,12 +1022,6 @@ $badgePembayaranClass = $badgePembayaran[$statusPembayaran] ?? 'secondary';
                                     Konfirmasi Serah Terima
                                 </button>
 
-                            <?php endif; ?>
-
-                            <?php if ($servis['status'] === 'Batal'): ?>
-                                <div class="alert alert-secondary mb-0">
-                                    Tidak ada tindakan lanjutan untuk status servis ini.
-                                </div>
                             <?php endif; ?>
 
                         <?php else: ?>
@@ -2147,5 +2156,70 @@ document.addEventListener('click', function (event) {
     inputNominal.dispatchEvent(new Event('input', { bubbles: true }));
 });
 </script>
+
+
+<!-- MODAL BATAL SERVIS -->
+<?php if (
+    auth()->user()->can('servis.manage')
+    && in_array($servis['status'], ['Diterima', 'Pemeriksaan', 'Menunggu Persetujuan', 'Dalam Pengerjaan', 'Selesai'], true)
+): ?>
+<div class="modal fade" id="modalBatalServis" tabindex="-1"
+    aria-labelledby="modalBatalServisLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" action="<?= site_url('servis/batal/' . $servis['id']) ?>">
+                <?= csrf_field() ?>
+
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold text-danger" id="modalBatalServisLabel">
+                        <i class="bi bi-x-octagon me-2"></i>
+                        Konfirmasi Batal Servis
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"
+                        aria-label="Tutup"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="alert alert-warning">
+                        <strong>Perhatian!</strong> Servis akan diubah menjadi <strong>Batal</strong>
+                        dan status pembayaran ditutup sebagai <strong>Lunas</strong>.
+                        Riwayat transaksi pembayaran yang sudah ada tidak akan dihapus atau diubah.
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="alasanBatalServis" class="form-label">
+                            Alasan pembatalan <span class="text-danger">*</span>
+                        </label>
+                        <textarea
+                            class="form-control"
+                            id="alasanBatalServis"
+                            name="alasan"
+                            rows="3"
+                            maxlength="500"
+                            required
+                            placeholder="Tuliskan alasan pembatalan servis..."></textarea>
+                        <small class="text-muted">Maksimal 500 karakter.</small>
+                    </div>
+
+                    <p class="mb-0 small text-muted">
+                        Tindakan ini tidak dapat dibatalkan melalui tombol yang sama.
+                    </p>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        Kembali
+                    </button>
+                    <button type="submit" class="btn btn-danger"
+                        onclick="return confirm('Yakin membatalkan servis ini?')">
+                        <i class="bi bi-x-circle me-1"></i>
+                        Ya, Batalkan Servis
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 
 <?= $this->endSection() ?>

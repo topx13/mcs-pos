@@ -173,6 +173,7 @@ $routes->group('servis', ['filter' => ['permission:servis.manage', 'activeuser']
     $routes->post('persetujuan/(:num)', 'Servis::persetujuan/$1');
     $routes->post('sparepart/(:num)', 'Servis::sparepart/$1');
     $routes->post('pengerjaan/(:num)', 'Servis::tambahPengerjaan/$1');
+    $routes->post('batal/(:num)', 'Servis::batal/$1');
     $routes->post('selesaikan/(:num)', 'Servis::selesaikan/$1');    
     $routes->post('pembayaran/(:num)', 'Servis::pembayaran/$1');
     $routes->post('serah-terima/(:num)', 'Servis::serahTerima/$1');
