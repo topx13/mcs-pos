@@ -152,6 +152,7 @@ class Servis extends BaseController
         $model->select('servis.*, pelanggan.nama AS nama_pelanggan, pelanggan.no_hp, perangkat.kode_perangkat')
             ->select('(SELECT MAX(sr.created_at) FROM servis_riwayat sr WHERE sr.servis_id = servis.id AND sr.status_baru = servis.status AND (sr.status_sebelumnya IS NULL OR sr.status_sebelumnya <> sr.status_baru)) AS tanggal_status', false)
             ->select('(SELECT COALESCE(SUM(sp.nominal), 0) FROM servis_pembayaran sp WHERE sp.servis_id = servis.id) AS total_pembayaran', false)
+            ->select('(SELECT COUNT(*) FROM servis_pembayaran sp WHERE sp.servis_id = servis.id) AS jumlah_pembayaran', false)
             ->select('(SELECT COALESCE(SUM(spe.biaya_jasa), 0) FROM servis_pengerjaan spe WHERE spe.servis_id = servis.id) AS total_biaya_jasa', false)
             ->select('(SELECT COALESCE(SUM(sd.subtotal), 0) FROM servis_detail sd WHERE sd.servis_id = servis.id AND sd.produk_id IS NOT NULL) AS total_sparepart', false)
             ->join('pelanggan', 'pelanggan.id = servis.pelanggan_id', 'left')
@@ -213,6 +214,13 @@ class Servis extends BaseController
 
             if ($row['status'] === 'Diambil' && $sisaTagihan > 0) {
                 $row['status_pembayaran'] = 'Hutang';
+            } elseif (
+                $row['status'] !== 'Dalam Pengerjaan'
+                && (int) $row['jumlah_pembayaran'] > 0
+                && $totalTagihan <= 0
+                && $sisaTagihan <= 0
+            ) {
+                $row['status_pembayaran'] = 'Lunas';
             } elseif ($totalPembayaran <= 0) {
                 $row['status_pembayaran'] = 'Belum Bayar';
             } elseif ($row['status'] === 'Dalam Pengerjaan') {
@@ -962,6 +970,13 @@ class Servis extends BaseController
 
         if ($servis['status'] === 'Diambil' && $sisaTagihan > 0) {
             $statusPembayaran = 'Hutang';
+        } elseif (
+            $servis['status'] !== 'Dalam Pengerjaan'
+            && !empty($pembayaran)
+            && $totalTagihan <= 0
+            && $sisaTagihan <= 0
+        ) {
+            $statusPembayaran = 'Lunas';
         } elseif ($totalPembayaran <= 0) {
             $statusPembayaran = 'Belum Bayar';
         } elseif ($servis['status'] === 'Dalam Pengerjaan') {
@@ -1603,9 +1618,9 @@ class Servis extends BaseController
 
         $nominal = (float) $nominalInput;
 
-        if ($nominal <= 0) {
+        if ($nominal < 0) {
             return redirect()->back()
-                ->with('error', 'Nominal pembayaran harus lebih dari 0.');
+                ->with('error', 'Nominal pembayaran tidak boleh kurang dari 0.');
         }
 
         // Validasi metode pembayaran
@@ -1706,7 +1721,13 @@ class Servis extends BaseController
             }
             $sisaBatasPembayaran = max(0, $batasTotalPembayaran - $totalDibayar);
 
-            if ($sisaBatasPembayaran <= 0) {
+            if ($nominal <= 0 && $sisaTagihanAktual > 0) {
+                throw new \RuntimeException(
+                    'Pembayaran Rp 0 hanya dapat dicatat jika tagihan sudah lunas.'
+                );
+            }
+
+            if ($sisaBatasPembayaran <= 0 && $nominal > 0) {
                 throw new \RuntimeException(
                     $totalDibayar > $totalTagihan
                         ? 'Pembayaran sudah melebihi biaya aktual. Tidak ada pembayaran tambahan yang perlu dicatat.'
@@ -1728,8 +1749,10 @@ class Servis extends BaseController
             // dan pembayaran yang menutup seluruh sisa tagihan = Pelunasan.
             if (
                 $servis['status'] !== 'Dalam Pengerjaan'
-                && $totalTagihan > 0
-                && ($totalDibayar + $nominal) >= $totalTagihan
+                && (
+                    ($totalTagihan > 0 && ($totalDibayar + $nominal) >= $totalTagihan)
+                    || ($totalTagihan <= 0 && $totalDibayar <= 0 && $nominal <= 0)
+                )
             ) {
                 $jenis = 'Pelunasan';
             } elseif ($totalDibayar <= 0) {
@@ -1822,7 +1845,13 @@ class Servis extends BaseController
         foreach ($rows as $row) {
             $sebelum = $akumulasi;
             $akumulasi += (float)$row['nominal'];
-            if ($tagihan > 0 && ($servis['status'] ?? '') !== 'Dalam Pengerjaan' && $sebelum < $tagihan && $akumulasi >= $tagihan) $jenis = 'Pelunasan';
+            if (
+                ($servis['status'] ?? '') !== 'Dalam Pengerjaan'
+                && (
+                    ($tagihan > 0 && $sebelum < $tagihan && $akumulasi >= $tagihan)
+                    || ($tagihan <= 0 && $sebelum <= 0 && (float) $row['nominal'] <= 0)
+                )
+            ) $jenis = 'Pelunasan';
             elseif ($sebelum <= 0) $jenis = 'DP';
             else $jenis = 'Angsuran';
             $db->table('servis_pembayaran')->where('id', $row['id'])->update(['jenis_pembayaran' => $jenis]);

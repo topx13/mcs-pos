@@ -672,7 +672,7 @@ $badgePembayaranClass = $badgePembayaran[$statusPembayaran] ?? 'secondary';
                                 <?php elseif ($servis['status'] === 'Selesai'): ?>
                                     <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalSparepart"><i class="bi bi-plus-lg me-1"></i>Spare Part</button>
                                 <?php endif; ?>
-                                <?php if (($servis['persetujuan_pelanggan'] ?? 'Belum') === 'Disetujui' && in_array($servis['status'], ['Dalam Pengerjaan','Selesai','Diambil']) && ($batasPembayaran ?? 0) > 0): ?>
+                                <?php if (($servis['persetujuan_pelanggan'] ?? 'Belum') === 'Disetujui' && in_array($servis['status'], ['Dalam Pengerjaan','Selesai','Diambil']) && (($batasPembayaran ?? 0) > 0 || $sisaTagihan <= 0)): ?>
                                     <button type="button" class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#modalPembayaran"><i class="bi bi-plus-lg me-1"></i>Pembayaran</button>
                                 <?php endif; ?>
                             </div>
@@ -1087,7 +1087,7 @@ $badgePembayaranClass = $badgePembayaran[$statusPembayaran] ?? 'secondary';
                         <?php if (
                             ($servis['persetujuan_pelanggan'] ?? 'Belum') === 'Disetujui'
                             && in_array($servis['status'], ['Dalam Pengerjaan', 'Selesai', 'Diambil'])
-                            && ($batasPembayaran ?? $sisaTagihan) > 0
+                            && (($batasPembayaran ?? $sisaTagihan) > 0 || $sisaTagihan <= 0)
                             && auth()->user()->can('servis.manage')
                         ): ?>
 
@@ -1641,7 +1641,7 @@ $badgePembayaranClass = $badgePembayaran[$statusPembayaran] ?? 'secondary';
                         <input type="number"
                             name="nominal"
                             class="form-control"
-                            min="1"
+                            min="0"
                             max="<?= (float) ($batasPembayaran ?? $sisaTagihan) ?>"
                             step="1"
                             required>
